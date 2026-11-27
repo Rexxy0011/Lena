@@ -25,6 +25,7 @@ const AuthModal = ({ onClose }) => {
       await signInWithPopup(auth, googleProvider);
       onClose();
     } catch (err) {
+      console.error("Auth error:", err.code, err.message);
       setError(friendlyError(err.code));
     } finally {
       setLoading(false);
@@ -51,6 +52,7 @@ const AuthModal = ({ onClose }) => {
         onClose();
       }
     } catch (err) {
+      console.error("Auth error:", err.code, err.message);
       setError(friendlyError(err.code));
     } finally {
       setLoading(false);
@@ -66,7 +68,13 @@ const AuthModal = ({ onClose }) => {
       case "auth/wrong-password":
       case "auth/invalid-credential": return "Incorrect email or password.";
       case "auth/too-many-requests": return "Too many attempts. Try again later.";
-      default: return "Something went wrong. Please try again.";
+      case "auth/unauthorized-domain": return "This domain is not authorized in Firebase Console.";
+      case "auth/operation-not-allowed": return "Google sign-in is not enabled in Firebase Console.";
+      case "auth/popup-blocked": return "Sign-in popup was blocked by your browser. Please allow popups.";
+      case "auth/popup-closed-by-user":
+      case "auth/cancelled-popup-request": return "Sign-in popup was closed before completing.";
+      case "auth/account-exists-with-different-credential": return "An account already exists with this email using a different sign-in method.";
+      default: return `Something went wrong (${code || "unknown error"}). Please try again.`;
     }
   };
 
