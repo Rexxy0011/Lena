@@ -1,6 +1,8 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import { AppContext } from "../../context/AppContex";
 import { assets } from "../../assets/assets";
+import { getYouTubeId } from "../../utils/youtube";
 import Quill from "quill";
 import "quill/dist/quill.snow.css";
 
@@ -77,9 +79,13 @@ const Input = (props) => (
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 const AddCourse = () => {
-  const { authFetch, navigate, formatPrice } = useContext(AppContext);
+  const { authFetch, navigate, formatPrice, fetchAllCourses } = useContext(AppContext);
+  const { courseId } = useParams();
+  const location = useLocation();
+  const isEditMode = Boolean(courseId);
 
   const [step, setStep] = useState(0);
+  const [loadingCourse, setLoadingCourse] = useState(isEditMode);
 
   // Step 1 — Course Details
   const [courseTitle, setCourseTitle] = useState("");
@@ -107,13 +113,68 @@ const AddCourse = () => {
 
   // Init Quill
   useEffect(() => {
-    if (!editorRef.current) {
+    if (!editorRef.current && quillRef.current) {
       editorRef.current = new Quill(quillRef.current, {
         theme: "snow",
         placeholder: "Describe what students will learn...",
       });
     }
   }, []);
+
+  // Load existing course data in Edit mode
+  useEffect(() => {
+    if (!isEditMode) return;
+
+    const hydrate = (course) => {
+      setCourseTitle(course.courseTitle || "");
+      setCategory(course.category || "Development");
+      setCoursePrice(String(course.coursePrice ?? ""));
+      setDiscount(course.discount ?? 0);
+      setCourseThumbnail(course.courseThumbnail || "");
+      if (Array.isArray(course.courseContent) && course.courseContent.length > 0) {
+        setChapters(
+          course.courseContent.map((ch) => ({
+            chapterId: ch.chapterId,
+            chapterTitle: ch.chapterTitle || "",
+            chapterContent: (ch.chapterContent || []).map((lec) => ({
+              lectureId: lec.lectureId,
+              lectureTitle: lec.lectureTitle || "",
+              lectureDuration: lec.lectureDuration ?? "",
+              lectureUrl: lec.lectureUrl || "",
+              isPreviewFree: Boolean(lec.isPreviewFree),
+            })),
+          }))
+        );
+      }
+      if (editorRef.current) {
+        editorRef.current.root.innerHTML = course.courseDescription || "";
+      }
+      setLoadingCourse(false);
+    };
+
+    if (location.state?.course && location.state.course._id === courseId) {
+      hydrate(location.state.course);
+      return;
+    }
+
+    const loadCourse = async () => {
+      try {
+        const res = await authFetch("/api/educator/courses");
+        const data = await res.json();
+        const found = data.success ? data.courses.find((c) => c._id === courseId) : null;
+        if (found) {
+          hydrate(found);
+        } else {
+          setError("Course not found.");
+          setLoadingCourse(false);
+        }
+      } catch {
+        setError("Failed to load course details.");
+        setLoadingCourse(false);
+      }
+    };
+    loadCourse();
+  }, [courseId, isEditMode]);
 
   // ── Validation per step ────────────────────────────────────────────────────
 
@@ -122,8 +183,8 @@ const AddCourse = () => {
       if (!courseTitle.trim()) return "Course title is required.";
     }
     if (step === 1) {
-      if (!coursePrice || isNaN(coursePrice) || Number(coursePrice) < 0)
-        return "Enter a valid course price.";
+      if (coursePrice === "" || isNaN(coursePrice) || Number(coursePrice) < 0)
+        return "Enter a valid course price (0 or more).";
       if (!courseThumbnail.trim()) return "Thumbnail URL is required.";
     }
     if (step === 2) {
@@ -131,8 +192,11 @@ const AddCourse = () => {
         if (!chapters[ci].chapterTitle.trim())
           return `Chapter ${ci + 1} needs a title.`;
         for (let li = 0; li < chapters[ci].chapterContent.length; li++) {
-          if (!chapters[ci].chapterContent[li].lectureTitle.trim())
+          const lec = chapters[ci].chapterContent[li];
+          if (!lec.lectureTitle.trim())
             return `Lecture ${li + 1} in Chapter ${ci + 1} needs a title.`;
+          if (!lec.lectureUrl.trim() || !getYouTubeId(lec.lectureUrl))
+            return `Lecture ${li + 1} in Chapter ${ci + 1} needs a valid YouTube URL.`;
         }
       }
     }
@@ -198,11 +262,13 @@ const AddCourse = () => {
       courseThumbnail: courseThumbnail.trim(),
       category,
       courseContent: chapters.map((ch) => ({
+        ...(ch.chapterId ? { chapterId: ch.chapterId } : {}),
         chapterTitle: ch.chapterTitle,
         chapterContent: ch.chapterContent.map((lec) => ({
+          ...(lec.lectureId ? { lectureId: lec.lectureId } : {}),
           lectureTitle: lec.lectureTitle,
           lectureDuration: parseFloat(lec.lectureDuration) || 0,
-          lectureUrl: lec.lectureUrl,
+          lectureUrl: lec.lectureUrl.trim(),
           isPreviewFree: lec.isPreviewFree,
         })),
       })),
@@ -210,10 +276,16 @@ const AddCourse = () => {
 
     try {
       setSubmitting(true);
-      const res = await authFetch("/api/courses", { method: "POST", body: JSON.stringify(payload) });
+      const endpoint = isEditMode ? `/api/courses/${courseId}` : "/api/courses";
+      const method = isEditMode ? "PUT" : "POST";
+      const res = await authFetch(endpoint, { method, body: JSON.stringify(payload) });
       const data = await res.json();
-      if (data.success) navigate("/educator/my-courses");
-      else setError(data.message || "Failed to create course.");
+      if (data.success) {
+        fetchAllCourses();
+        navigate("/educator/my-courses");
+      } else {
+        setError(data.message || (isEditMode ? "Failed to update course." : "Failed to create course."));
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -232,7 +304,15 @@ const AddCourse = () => {
 
   return (
     <div className="max-w-3xl">
-      <h2 className="text-xl font-semibold text-gray-800 mb-6">Add New Course</h2>
+      <h2 className="text-xl font-semibold text-gray-800 mb-6">
+        {isEditMode ? "Edit Course" : "Add New Course"}
+      </h2>
+      {loadingCourse && (
+        <div className="flex items-center gap-2 text-sm text-gray-500 mb-4">
+          <span className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          Loading course...
+        </div>
+      )}
 
       <StepBar current={step} />
 
@@ -447,10 +527,10 @@ const AddCourse = () => {
             {submitting ? (
               <>
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Publishing...
+                {isEditMode ? "Saving..." : "Creating..."}
               </>
             ) : (
-              "Publish Course"
+              isEditMode ? "Save Changes" : "Create Course (Draft)"
             )}
           </button>
         </div>
