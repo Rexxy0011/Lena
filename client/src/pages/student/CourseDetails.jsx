@@ -7,6 +7,7 @@ import { assets } from "../../assets/assets";
 import humanizeDuration from "humanize-duration";
 import Footer from "../../components/student/Footer";
 import Youtube from "react-youtube";
+import { getYouTubeId } from "../../utils/youtube";
 
 const CourseDetails = () => {
   const { id } = useParams();
@@ -26,6 +27,7 @@ const CourseDetails = () => {
     calculateCourseDuration,
     calculateNoOfLectures,
     enrolledCourses,
+    fetchUserEnrolledCourses,
     user,
     authFetch,
     navigate,
@@ -60,7 +62,10 @@ const CourseDetails = () => {
         body: JSON.stringify({ courseId: id }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.freeEnrollment) {
+        await fetchUserEnrolledCourses();
+        navigate(`/player/${id}`);
+      } else if (data.success) {
         window.location.href = data.authorizationUrl;
       } else {
         alert(data.message || "Could not start payment.");
@@ -124,7 +129,7 @@ const CourseDetails = () => {
 
           <p className="text-sm">
             <span>
-              Course by <span className="text-[#4e91fd] underline">Rex</span>
+              Course by <span className="text-[#4e91fd] underline">{courseData.educatorName || "Educator"}</span>
             </span>
           </p>
 
@@ -178,8 +183,7 @@ const CourseDetails = () => {
                               {lecture.isPreviewFree && (
                                 <p
                                   onClick={() => {
-                                    const match = lecture.lectureUrl?.match(/(?:v=|youtu\.be\/|\/embed\/|\/v\/)([^?&]+)/);
-                                    const videoId = match ? match[1] : null;
+                                    const videoId = getYouTubeId(lecture.lectureUrl);
                                     if (videoId) setPlayerData({ videoId });
                                   }}
                                   className="text-[#4e91fd] cursor-pointer"
