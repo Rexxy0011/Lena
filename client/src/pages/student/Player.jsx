@@ -5,29 +5,17 @@ import { assets } from "../../assets/assets";
 import humanizeDuration from "humanize-duration";
 import YouTube from "react-youtube";
 import Footer from "../../components/student/Footer";
-
-const getYouTubeId = (url) => {
-  if (!url) return null;
-  const short = url.match(/youtu\.be\/([^?&]+)/);
-  if (short) return short[1];
-  const long = url.match(/(?:v=|\/embed\/|\/v\/)([^?&]+)/);
-  return long ? long[1] : null;
-};
+import { getYouTubeId } from "../../utils/youtube";
 
 const Player = () => {
   const { enrolledCourses, calculateChapterTime, authFetch, user, authLoading, navigate } = useContext(AppContext);
   const { courseid } = useParams();
 
-  const [courseData, setCourseData] = useState(null);
+  const courseData = enrolledCourses?.find((course) => course._id === courseid) || null;
   const [openSection, setOpenSection] = useState({ 0: true });
   const [playerData, setPlayerData] = useState(null);
   const [completedLectures, setCompletedLectures] = useState([]);
   const [marking, setMarking] = useState(false);
-
-  useEffect(() => {
-    const found = enrolledCourses?.find((course) => course._id === courseid);
-    setCourseData(found || null);
-  }, [enrolledCourses, courseid]);
 
   useEffect(() => {
     if (!courseid || !user) return;

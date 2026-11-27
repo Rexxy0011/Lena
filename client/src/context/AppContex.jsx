@@ -46,38 +46,40 @@ export const AppContextProvider = (props) => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
-      setAuthLoading(false);
 
       if (firebaseUser) {
-        // Sync user to Firestore and fetch their role
+        // Sync user to Firestore, fetch their role, and load enrollments before clearing authLoading
         try {
           const token = await firebaseUser.getIdToken();
 
-          const syncRes = await fetch(`${backendUrl}/api/auth/sync`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              name: firebaseUser.displayName || firebaseUser.email,
-              email: firebaseUser.email,
-              imageUrl: firebaseUser.photoURL || "",
+          const [syncRes] = await Promise.all([
+            fetch(`${backendUrl}/api/auth/sync`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                name: firebaseUser.displayName || firebaseUser.email,
+                email: firebaseUser.email,
+                imageUrl: firebaseUser.photoURL || "",
+              }),
             }),
-          });
+            fetchUserEnrolledCourses(token),
+          ]);
           const syncData = await syncRes.json();
           if (syncData.success) {
             setIsEducator(syncData.user?.isEducator || false);
           }
-
-          // Load enrolled courses now that we have a user
-          fetchUserEnrolledCourses(token);
         } catch (err) {
           console.error("Auth sync error:", err.message);
+        } finally {
+          setAuthLoading(false);
         }
       } else {
         setEnrolledCourses([]);
         setIsEducator(false);
+        setAuthLoading(false);
       }
     });
 
@@ -156,6 +158,7 @@ export const AppContextProvider = (props) => {
     formatPrice,
     allCourses,
     setAllCourses,
+    fetchAllCourses,
     coursesLoading,
     navigate,
     calculateRating,
