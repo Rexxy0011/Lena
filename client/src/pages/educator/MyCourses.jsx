@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from "react";
 import { AppContext } from "../../context/AppContex";
 
 const MyCourses = () => {
-  const { authFetch, formatPrice, navigate } = useContext(AppContext);
+  const { authFetch, formatPrice, navigate, fetchAllCourses } = useContext(AppContext);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,9 +32,27 @@ const MyCourses = () => {
         setCourses((prev) =>
           prev.map((c) => (c._id === courseId ? { ...c, isPublished: !current } : c))
         );
+        fetchAllCourses();
       }
     } catch (err) {
       console.error("Toggle publish error:", err.message);
+    }
+  };
+
+  const handleDelete = async (courseId, courseTitle) => {
+    if (!window.confirm(`Delete "${courseTitle}"? This cannot be undone.`)) return;
+    try {
+      const res = await authFetch(`/api/courses/${courseId}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        setCourses((prev) => prev.filter((c) => c._id !== courseId));
+        fetchAllCourses();
+      } else {
+        alert(data.message || "Failed to delete course.");
+      }
+    } catch (err) {
+      console.error("Delete course error:", err.message);
+      alert("Network error while deleting course.");
     }
   };
 
@@ -77,6 +95,7 @@ const MyCourses = () => {
                 <th className="px-4 py-3 font-medium hidden sm:table-cell">Price</th>
                 <th className="px-4 py-3 font-medium hidden sm:table-cell">Students</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -110,6 +129,20 @@ const MyCourses = () => {
                       } transition-colors`}
                     >
                       {course.isPublished ? "Unpublish" : "Publish"}
+                    </button>
+                  </td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                    <button
+                      onClick={() => navigate(`/educator/edit-course/${course._id}`, { state: { course } })}
+                      className="text-xs px-2.5 py-1 rounded border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => handleDelete(course._id, course.courseTitle)}
+                      className="text-xs px-2.5 py-1 rounded border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      Delete
                     </button>
                   </td>
                 </tr>
