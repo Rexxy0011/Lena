@@ -1,8 +1,30 @@
-import { db, FieldValue } from '../config/firebase.js';
+import admin, { db, FieldValue } from '../config/firebase.js';
 import { isEnrolled, sanitizeCourseForPublic } from '../services/firestoreService.js';
 import { randomUUID } from 'crypto';
 
 const uuidv4 = () => randomUUID();
+const documentId = admin.firestore.FieldPath.documentId();
+
+/**
+ * Resolves educator display names from Firestore for courses missing educatorName.
+ */
+const attachEducatorNames = async (courses) => {
+  const missingUids = [...new Set(
+    courses.filter((c) => !c.educatorName && c.educator).map((c) => c.educator)
+  )];
+  const nameMap = {};
+  for (let i = 0; i < missingUids.length; i += 30) {
+    const chunk = missingUids.slice(i, i + 30);
+    const snap = await db.collection('users').where(documentId, 'in', chunk).get();
+    snap.docs.forEach((d) => {
+      nameMap[d.id] = d.data().name || 'Educator';
+    });
+  }
+  return courses.map((c) => ({
+    ...c,
+    educatorName: c.educatorName || nameMap[c.educator] || 'Educator',
+  }));
+};
 
 /**
  * GET /api/courses
@@ -36,8 +58,9 @@ export const getAllCourses = async (req, res) => {
       );
     }
 
-    // Always sanitize for public listing (no lecture URLs exposed)
-    const sanitized = courses.map(sanitizeCourseForPublic);
+    // Attach educator display names and sanitize for public listing (no lecture URLs exposed)
+    const withNames = await attachEducatorNames(courses);
+    const sanitized = withNames.map(sanitizeCourseForPublic);
     return res.status(200).json({ success: true, courses: sanitized });
   } catch (err) {
     console.error('getAllCourses error:', err.message);
@@ -59,7 +82,7 @@ export const getCourseById = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Course not found' });
     }
 
-    let courseData = { _id: snap.id, ...snap.data() };
+    let [courseData] = await attachEducatorNames([{ _id: snap.id, ...snap.data() }]);
 
     const uid = req.user?.uid;
     const isCreator = uid && courseData.educator === uid;
@@ -95,8 +118,11 @@ export const createCourse = async (req, res) => {
       courseContent,
     } = req.body;
 
-    if (!courseTitle || !coursePrice || !courseContent) {
-      return res.status(400).json({ success: false, message: 'courseTitle, coursePrice, and courseContent are required' });
+    const parsedPrice = Number(coursePrice);
+    const parsedDiscount = Math.min(100, Math.max(0, Number(discount) || 0));
+
+    if (!courseTitle || coursePrice === undefined || coursePrice === null || coursePrice === '' || isNaN(parsedPrice) || parsedPrice < 0 || !courseContent) {
+      return res.status(400).json({ success: false, message: 'courseTitle, valid coursePrice (>= 0), and courseContent are required' });
     }
 
     // Assign stable IDs and enforce ordering
@@ -114,15 +140,19 @@ export const createCourse = async (req, res) => {
       })),
     }));
 
+    const userDoc = await db.collection('users').doc(uid).get();
+    const educatorName = userDoc.exists ? (userDoc.data().name || req.user.name || 'Educator') : (req.user.name || 'Educator');
+
     const ref = db.collection('courses').doc();
     await ref.set({
       courseTitle,
       courseDescription: courseDescription || '',
-      coursePrice: Number(coursePrice),
-      discount: Number(discount) || 0,
+      coursePrice: parsedPrice,
+      discount: parsedDiscount,
       isPublished: false,
       courseThumbnail: courseThumbnail || '',
       educator: uid,
+      educatorName,
       category: category || 'General',
       enrolledStudents: [],
       courseRatings: [],
@@ -162,7 +192,27 @@ export const updateCourse = async (req, res) => {
     const updates = {};
     for (const field of allowedFields) {
       if (req.body[field] !== undefined) {
-        updates[field] = req.body[field];
+        if (field === 'coursePrice') {
+          updates.coursePrice = Math.max(0, Number(req.body.coursePrice) || 0);
+        } else if (field === 'discount') {
+          updates.discount = Math.min(100, Math.max(0, Number(req.body.discount) || 0));
+        } else if (field === 'courseContent' && Array.isArray(req.body.courseContent)) {
+          updates.courseContent = req.body.courseContent.map((chapter, ci) => ({
+            chapterId: chapter.chapterId || `chapter_${uuidv4()}`,
+            chapterOrder: ci + 1,
+            chapterTitle: chapter.chapterTitle,
+            chapterContent: (chapter.chapterContent || []).map((lecture, li) => ({
+              lectureId: lecture.lectureId || `lecture_${uuidv4()}`,
+              lectureTitle: lecture.lectureTitle,
+              lectureDuration: Number(lecture.lectureDuration) || 0,
+              lectureUrl: lecture.lectureUrl || '',
+              isPreviewFree: Boolean(lecture.isPreviewFree),
+              lectureOrder: li + 1,
+            })),
+          }));
+        } else {
+          updates[field] = req.body[field];
+        }
       }
     }
     updates.updatedAt = FieldValue.serverTimestamp();

@@ -17,7 +17,7 @@ const CourseCard = ({ course }) => {
 
       <div className="p-3 text-left">
         <h3 className="text-base font-semibold">{course.courseTitle}</h3>
-        <p className="text-gray-500">Rex</p>
+        <p className="text-gray-500">{course.educatorName || "Educator"}</p>
 
         <div className="flex items-center gap-1">
           <div className="flex">
