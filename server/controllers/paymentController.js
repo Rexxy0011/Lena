@@ -37,18 +37,34 @@ export const initializePayment = async (req, res) => {
     const { email } = userSnap.data();
 
     // Calculate discounted price in kobo (1 NGN = 100 kobo)
-    const discountedPrice = coursePrice - (discount * coursePrice) / 100;
+    const discountedPrice = Math.max(0, coursePrice - (discount * coursePrice) / 100);
     const amountInKobo = Math.round(discountedPrice * 100);
 
     // Unique reference for this transaction
     const reference = `lena_${uid}_${courseId}_${Date.now()}`;
+
+    // Free course or 100% discount — enroll directly without hitting Paystack
+    if (amountInKobo <= 0) {
+      await enrollUserInCourse(uid, courseId, reference, 0);
+      return res.status(200).json({
+        success: true,
+        freeEnrollment: true,
+        courseId,
+      });
+    }
+
+    // Use the requesting frontend's origin so test/preview URLs redirect back to the same session
+    const origin = req.headers.origin;
+    const callbackUrl = origin && /^https?:\/\//.test(origin)
+      ? `${origin}/payment/callback`
+      : process.env.PAYSTACK_CALLBACK_URL;
 
     const txData = await initializeTransaction({
       email,
       amount: amountInKobo,
       reference,
       metadata: { uid, courseId, courseTitle },
-      callback_url: process.env.PAYSTACK_CALLBACK_URL,
+      callback_url: callbackUrl,
     });
 
     return res.status(200).json({
