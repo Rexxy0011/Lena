@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { assets } from "../../assets/assets";
 import { Link } from "react-router-dom";
 import { AppContext } from "../../context/AppContex";
@@ -10,6 +10,28 @@ const Navbar = () => {
   const { user } = useContext(AppContext);
   const [showMenu, setShowMenu] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!showMenu) return;
+
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowMenu(false);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setShowMenu(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showMenu]);
 
   const handleSignOut = async () => {
     try {
@@ -37,7 +59,7 @@ const Navbar = () => {
           )}
 
           {user ? (
-            <div className="relative">
+            <div className="relative" ref={menuRef}>
               <img
                 src={user.photoURL || assets.user_icon}
                 alt={user.displayName || "user"}
