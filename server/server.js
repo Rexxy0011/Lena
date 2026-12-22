@@ -10,15 +10,26 @@ import enrollmentRoutes from './routes/enrollmentRoutes.js';
 import progressRoutes   from './routes/progressRoutes.js';
 import paymentRoutes    from './routes/paymentRoutes.js';
 import educatorRoutes   from './routes/educatorRoutes.js';
+import demoLoginLimiter from './middleware/demoRateLimiter.js';
+import { demoLogin }    from './controllers/educatorController.js';
 
 const app = express();
+
+// Trust first proxy (Vercel / reverse proxies) so rate limiting uses accurate client IPs
+app.set('trust proxy', 1);
 
 // Security headers
 app.use(helmet());
 
 // CORS — allow requests from frontend (production + local dev)
 app.use(cors({
-  origin: [process.env.FRONTEND_URL, 'http://localhost:5173', 'http://localhost:5174'].filter(Boolean),
+  origin: [
+    process.env.FRONTEND_URL,
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'http://localhost:5175',
+    'http://localhost:5176',
+  ].filter(Boolean),
   credentials: true,
 }));
 
@@ -39,6 +50,8 @@ app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/progress',    progressRoutes);
 app.use('/api/payment',     paymentRoutes);
 app.use('/api/educator',    educatorRoutes);
+// Alias for demo admin login matching standard /api/admin/* convention
+app.post('/api/admin/demo-login', demoLoginLimiter, demoLogin);
 
 // Health check
 app.get('/health', (req, res) => res.json({ status: 'ok' }));

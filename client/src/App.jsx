@@ -1,5 +1,5 @@
 import React from "react";
-import { Route, Routes, useMatch } from "react-router-dom";
+import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 
 // Student Pages
 import Home from "./pages/student/Home";
@@ -19,12 +19,14 @@ import Loading from "./components/student/Loading";
 import Navbar from "./components/student/Navbar";
 import StudentsEnrolled from "./pages/educator/StudentsEnrolled";
 import PaymentCallback from "./pages/student/PaymentCallback";
+import ToastContainer from "./components/common/ToastContainer";
 
 const App = () => {
   const isEducatorRoute = useMatch("/educator/*");
 
   return (
     <div className="relative z-0 min-h-screen bg-white overflow-hidden">
+      <ToastContainer />
       {/* Shared background (Student side only) */}
       {!isEducatorRoute && (
         <div className="pointer-events-none absolute inset-0 z-0">
@@ -47,6 +49,10 @@ const App = () => {
           <Route path="/player/:courseid" element={<Player />} />
           <Route path="/loading" element={<Loading />} />
           <Route path="/payment/callback" element={<PaymentCallback />} />
+
+          {/* Admin route aliases */}
+          <Route path="/admin" element={<Navigate to="/educator" replace />} />
+          <Route path="/admin/*" element={<Navigate to="/educator" replace />} />
 
           {/* Educator Routes */}
           <Route path="/educator" element={<Educator />}>

@@ -12,8 +12,13 @@ const requireEducator = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Educator access required' });
     }
 
+    // Defense-in-depth: also enforce isDemo flag from the Firestore user record
+    if (userDoc.data().isDemo === true) {
+      req.user.isDemo = true;
+    }
+
     next();
-  } catch (err) {
+  } catch {
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };

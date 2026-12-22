@@ -3,12 +3,13 @@ import { AppContext } from "../../context/AppContex";
 import { assets } from "../../assets/assets";
 
 const StudentsEnrolled = () => {
-  const { authFetch } = useContext(AppContext);
+  const { authFetch, user } = useContext(AppContext);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
+      setLoading(true);
       try {
         const res = await authFetch("/api/educator/students");
         const data = await res.json();
@@ -20,7 +21,7 @@ const StudentsEnrolled = () => {
       }
     };
     load();
-  }, []);
+  }, [authFetch, user?.uid]);
 
   if (loading) {
     return (

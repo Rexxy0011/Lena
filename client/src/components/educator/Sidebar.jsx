@@ -1,7 +1,6 @@
-import React, { useContext } from "react";
+import React from "react";
 import { NavLink } from "react-router-dom";
 import { assets } from "../../assets/assets";
-import { AppContext } from "../../context/AppContex";
 
 const navItems = [
   { path: "/educator", label: "Dashboard", icon: assets.home_icon, end: true },
@@ -11,8 +10,6 @@ const navItems = [
 ];
 
 const Sidebar = () => {
-  const { isEducator } = useContext(AppContext);
-
   return (
     <div className="min-h-screen w-16 sm:w-56 border-r border-gray-200 bg-white flex flex-col pt-4">
       {navItems.map(({ path, label, icon, end }) => (

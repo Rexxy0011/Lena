@@ -1,7 +1,39 @@
 import { db } from '../config/firebase.js';
 import admin from '../config/firebase.js';
+import { ensureDemoAdminReady } from '../services/demoAdminService.js';
+import { isDemoAdminEnabled, signDemoAdminToken } from '../utils/demoToken.js';
 
 const documentId = admin.firestore.FieldPath.documentId();
+
+/**
+ * POST /api/educator/demo-login (also mounted at POST /api/admin/demo-login)
+ * Issues a short-lived (2h) read-only JWT for the sandboxed Demo Admin account.
+ * Strictly gated behind ENABLE_DEMO_ADMIN=true.
+ */
+export const demoLogin = async (req, res) => {
+  try {
+    if (!isDemoAdminEnabled()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Demo admin mode is disabled.',
+      });
+    }
+
+    const demoUser = await ensureDemoAdminReady();
+    const { token, expiresIn, expiresAt } = signDemoAdminToken(demoUser);
+
+    return res.status(200).json({
+      success: true,
+      token,
+      expiresIn,
+      expiresAt,
+      user: demoUser,
+    });
+  } catch (err) {
+    console.error('demoLogin error:', err.message);
+    return res.status(500).json({ success: false, message: 'Unable to start demo admin session.' });
+  }
+};
 
 /**
  * GET /api/educator/dashboard
@@ -37,6 +69,10 @@ export const getDashboard = async (req, res) => {
         .get();
       allEnrollments.push(...snap.docs.map((d) => d.data()));
     }
+
+    allEnrollments.sort(
+      (a, b) => (b.purchaseDate?._seconds || 0) - (a.purchaseDate?._seconds || 0)
+    );
 
     const totalEarnings = allEnrollments.reduce((sum, e) => sum + (e.amount / 100), 0);
 
@@ -125,6 +161,10 @@ export const getEnrolledStudents = async (req, res) => {
         .get();
       allEnrollments.push(...snap.docs.map((d) => d.data()));
     }
+
+    allEnrollments.sort(
+      (a, b) => (b.purchaseDate?._seconds || 0) - (a.purchaseDate?._seconds || 0)
+    );
 
     const studentIds = [...new Set(allEnrollments.map((e) => e.studentId))];
     const studentMap = {};

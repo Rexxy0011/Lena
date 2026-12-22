@@ -2,12 +2,13 @@ import React, { useContext, useEffect, useState } from "react";
 import { AppContext } from "../../context/AppContex";
 
 const MyCourses = () => {
-  const { authFetch, formatPrice, navigate, fetchAllCourses } = useContext(AppContext);
+  const { authFetch, formatPrice, navigate, fetchAllCourses, showToast, user } = useContext(AppContext);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
+      setLoading(true);
       try {
         const res = await authFetch("/api/educator/courses");
         const data = await res.json();
@@ -19,7 +20,7 @@ const MyCourses = () => {
       }
     };
     load();
-  }, []);
+  }, [authFetch, user?.uid]);
 
   const togglePublish = async (courseId, current) => {
     try {
@@ -33,9 +34,13 @@ const MyCourses = () => {
           prev.map((c) => (c._id === courseId ? { ...c, isPublished: !current } : c))
         );
         fetchAllCourses();
+        showToast(!current ? "Course published." : "Course unpublished.", "success");
+      } else if (data.code !== "DEMO_READ_ONLY") {
+        showToast(data.message || "Failed to update course status.", "error");
       }
     } catch (err) {
       console.error("Toggle publish error:", err.message);
+      showToast("Network error while updating course.", "error");
     }
   };
 
@@ -47,12 +52,13 @@ const MyCourses = () => {
       if (data.success) {
         setCourses((prev) => prev.filter((c) => c._id !== courseId));
         fetchAllCourses();
-      } else {
-        alert(data.message || "Failed to delete course.");
+        showToast("Course deleted.", "success");
+      } else if (data.code !== "DEMO_READ_ONLY") {
+        showToast(data.message || "Failed to delete course.", "error");
       }
     } catch (err) {
       console.error("Delete course error:", err.message);
-      alert("Network error while deleting course.");
+      showToast("Network error while deleting course.", "error");
     }
   };
 

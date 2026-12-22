@@ -38,6 +38,12 @@ export const getAllCourses = async (req, res) => {
     const snap = await db.collection('courses').where('isPublished', '==', true).get();
     let courses = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
 
+    // Keep sandboxed demo-admin courses hidden from the public storefront when real courses exist
+    const hasRealCourses = courses.some((c) => !c.isDemo);
+    if (hasRealCourses) {
+      courses = courses.filter((c) => !c.isDemo);
+    }
+
     if (category) {
       courses = courses.filter((c) => c.category === category);
     }

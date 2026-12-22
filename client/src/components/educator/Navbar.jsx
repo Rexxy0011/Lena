@@ -1,16 +1,15 @@
 import React, { useContext } from "react";
 import { assets } from "../../assets/assets";
 import { AppContext } from "../../context/AppContex";
-import { signOut } from "firebase/auth";
-import { auth } from "../../config/firebase";
 import { Link } from "react-router-dom";
 
 const Navbar = () => {
-  const { user } = useContext(AppContext);
+  const { user, isDemo, logout, navigate } = useContext(AppContext);
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth);
+      await logout();
+      navigate("/educator", { replace: true });
     } catch (err) {
       console.error("Sign-out failed:", err.message);
     }
@@ -22,7 +21,12 @@ const Navbar = () => {
         <img src={assets.logo_dark} alt="Lena" className="h-8 lg:h-10 w-auto" />
       </Link>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
+        {isDemo && (
+          <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+            Read-Only Demo
+          </span>
+        )}
         <p className="text-sm text-gray-600 max-w-40 truncate">
           Hi, {user?.displayName || user?.email || "Educator"}
         </p>
@@ -39,7 +43,7 @@ const Navbar = () => {
             onClick={handleSignOut}
             className="text-sm text-gray-500 hover:text-gray-800"
           >
-            Sign Out
+            {isDemo ? "Exit Demo" : "Sign Out"}
           </button>
         )}
       </div>

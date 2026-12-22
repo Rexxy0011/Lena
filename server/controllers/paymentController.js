@@ -23,7 +23,15 @@ export const initializePayment = async (req, res) => {
     if (!courseSnap.exists) {
       return res.status(404).json({ success: false, message: 'Course not found' });
     }
-    const { coursePrice, discount, courseTitle, educator } = courseSnap.data();
+    const { coursePrice, discount, courseTitle, educator, isDemo } = courseSnap.data();
+
+    if (isDemo) {
+      return res.status(403).json({
+        success: false,
+        code: 'DEMO_READ_ONLY',
+        message: 'Payments are disabled for sandbox demo courses.',
+      });
+    }
 
     if (educator === uid) {
       return res.status(403).json({ success: false, message: 'You cannot enroll in your own course.' });

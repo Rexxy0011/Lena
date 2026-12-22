@@ -283,7 +283,7 @@ const AddCourse = () => {
       if (data.success) {
         fetchAllCourses();
         navigate("/educator/my-courses");
-      } else {
+      } else if (data.code !== "DEMO_READ_ONLY") {
         setError(data.message || (isEditMode ? "Failed to update course." : "Failed to create course."));
       }
     } catch {

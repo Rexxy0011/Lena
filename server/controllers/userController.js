@@ -58,3 +58,11 @@ export const getMe = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
+
+/**
+ * POST /api/auth/logout
+ * Stateless sign-out confirmation (explicitly permitted for read-only demo sessions).
+ */
+export const logoutUser = async (req, res) => {
+  return res.status(200).json({ success: true, message: 'Signed out successfully' });
+};

@@ -30,6 +30,7 @@ const CourseDetails = () => {
     fetchUserEnrolledCourses,
     user,
     authFetch,
+    showToast,
     navigate,
   } = useContext(AppContext);
 
@@ -67,11 +68,11 @@ const CourseDetails = () => {
         navigate(`/player/${id}`);
       } else if (data.success) {
         window.location.href = data.authorizationUrl;
-      } else {
-        alert(data.message || "Could not start payment.");
+      } else if (data.code !== "DEMO_READ_ONLY") {
+        showToast(data.message || "Could not start payment.", "error");
       }
-    } catch (err) {
-      alert("Network error. Please try again.");
+    } catch {
+      showToast("Network error. Please try again.", "error");
     } finally {
       setEnrolling(false);
     }

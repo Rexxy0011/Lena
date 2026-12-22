@@ -2,12 +2,10 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import { assets } from "../../assets/assets";
 import { Link } from "react-router-dom";
 import { AppContext } from "../../context/AppContex";
-import { signOut } from "firebase/auth";
-import { auth } from "../../config/firebase";
 import AuthModal from "./AuthModal";
 
 const Navbar = () => {
-  const { user } = useContext(AppContext);
+  const { user, isEducator, isDemo, logout } = useContext(AppContext);
   const [showMenu, setShowMenu] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const menuRef = useRef(null);
@@ -35,7 +33,7 @@ const Navbar = () => {
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth);
+      await logout();
       setShowMenu(false);
     } catch (err) {
       console.error("Sign-out failed:", err.message);
@@ -52,7 +50,11 @@ const Navbar = () => {
 
         {/* Right side */}
         <div className="flex items-center gap-3 sm:gap-5">
-          {user && (
+          <Link to="/educator" className="text-xs sm:text-sm text-gray-600 hover:text-gray-900">
+            {isEducator ? (isDemo ? "Demo Admin" : "Educator Dashboard") : "Admin Portal"}
+          </Link>
+
+          {user && !isDemo && (
             <Link to="/my-enrollments" className="hidden md:block text-sm text-gray-600 hover:text-gray-900">
               My Learning
             </Link>
@@ -67,23 +69,32 @@ const Navbar = () => {
                 onClick={() => setShowMenu((v) => !v)}
               />
               {showMenu && (
-                <div className="absolute right-0 mt-2 w-44 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
+                <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
                   <div className="px-4 py-3 border-b border-gray-100">
                     <p className="text-sm font-medium text-gray-800 truncate">{user.displayName || "User"}</p>
                     <p className="text-xs text-gray-400 truncate">{user.email}</p>
                   </div>
                   <Link
-                    to="/my-enrollments"
+                    to="/educator"
                     className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                     onClick={() => setShowMenu(false)}
                   >
-                    My Learning
+                    {isEducator ? "Educator Dashboard" : "Admin Portal"}
                   </Link>
+                  {!isDemo && (
+                    <Link
+                      to="/my-enrollments"
+                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                      onClick={() => setShowMenu(false)}
+                    >
+                      My Learning
+                    </Link>
+                  )}
                   <button
                     onClick={handleSignOut}
                     className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-gray-50"
                   >
-                    Sign Out
+                    {isDemo ? "Exit Demo" : "Sign Out"}
                   </button>
                 </div>
               )}

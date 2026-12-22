@@ -3,12 +3,13 @@ import { AppContext } from "../../context/AppContex";
 import { assets } from "../../assets/assets";
 
 const Dashboard = () => {
-  const { authFetch, formatPrice } = useContext(AppContext);
+  const { authFetch, formatPrice, user } = useContext(AppContext);
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
+      setLoading(true);
       try {
         const res = await authFetch("/api/educator/dashboard");
         const data = await res.json();
@@ -20,7 +21,7 @@ const Dashboard = () => {
       }
     };
     load();
-  }, []);
+  }, [authFetch, user?.uid]);
 
   if (loading) {
     return (
